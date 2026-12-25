@@ -12,8 +12,14 @@ from . import MeridianConfigEntry
 from .const import CONF_ACCOUNT_NUMBER, CONF_TOKENS
 from .sensor import CONF_STAT_CURSORS
 
+# Diagnostics are written to be attached to public issues. An ICP can be looked
+# up to a street address, and the entry title contains it; the account number is
+# also the unique id.
 TO_REDACT = {
+    CONF_ACCOUNT_NUMBER,
     CONF_EMAIL,
+    "title",
+    "unique_id",
     CONF_TOKENS,
     "id_token",
     "refresh_token",
@@ -25,7 +31,7 @@ TO_REDACT = {
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: MeridianConfigEntry
 ) -> dict[str, Any]:
-    """Return diagnostics for a config entry (tokens/email redacted)."""
+    """Return diagnostics for a config entry with account identifiers and tokens redacted."""
     coordinator = entry.runtime_data
     summary = coordinator.data
 
@@ -68,15 +74,17 @@ async def async_get_config_entry_diagnostics(
         ),
         "coordinator": {
             "last_update_success": coordinator.last_update_success,
+            # Only the type: the message can quote an API error about the account
             "last_exception": (
-                repr(coordinator.last_exception) if coordinator.last_exception else None
+                type(coordinator.last_exception).__name__
+                if coordinator.last_exception
+                else None
             ),
             "update_interval_seconds": (
                 coordinator.update_interval.total_seconds()
                 if coordinator.update_interval
                 else None
             ),
-            "account_number": coordinator.account_number,
         },
         "summary": summary_info,
     }

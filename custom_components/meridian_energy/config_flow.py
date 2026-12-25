@@ -101,6 +101,8 @@ class MeridianEnergyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             else:
                 if not self._accounts:
                     return self.async_abort(reason="no_accounts")
+                if self._reauth_entry is not None:
+                    return self._async_finish_reauth(self._reauth_entry)
                 if len(self._accounts) == 1:
                     return await self._async_finish(self._accounts[0].number)
                 return await self.async_step_account()
@@ -136,8 +138,26 @@ class MeridianEnergyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             ),
         )
 
+    def _async_finish_reauth(
+        self, entry: config_entries.ConfigEntry
+    ) -> ConfigFlowResult:
+        """Renew the session for the account the entry already tracks.
+
+        Switching accounts here would append one account's usage to another's
+        statistics, so the login must still include the original account.
+        """
+        assert self._auth is not None
+        assert self._auth.tokens is not None
+
+        account_number = entry.data[CONF_ACCOUNT_NUMBER]
+        if all(account.number != account_number for account in self._accounts):
+            return self.async_abort(reason="wrong_account")
+        return self.async_update_reload_and_abort(
+            entry, data_updates={CONF_TOKENS: self._auth.tokens.to_dict()}
+        )
+
     async def _async_finish(self, account_number: str) -> ConfigFlowResult:
-        """Create or update the config entry for the chosen account."""
+        """Create the config entry for the chosen account."""
         assert self._auth is not None
         assert self._auth.tokens is not None
         assert self._email is not None
@@ -147,16 +167,6 @@ class MeridianEnergyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             None,
         )
         title_icp = (account.primary_icp if account else None) or account_number
-
-        if self._reauth_entry is not None:
-            return self.async_update_reload_and_abort(
-                self._reauth_entry,
-                data_updates={
-                    CONF_EMAIL: self._email,
-                    CONF_ACCOUNT_NUMBER: account_number,
-                    CONF_TOKENS: self._auth.tokens.to_dict(),
-                },
-            )
 
         await self.async_set_unique_id(account_number)
         self._abort_if_unique_id_configured()

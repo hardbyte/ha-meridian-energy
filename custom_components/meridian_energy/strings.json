@@ -35,7 +35,8 @@
     "abort": {
       "already_configured": "This account is already configured.",
       "no_accounts": "No Meridian accounts were found for this login.",
-      "reauth_successful": "Re-authentication successful."
+      "reauth_successful": "Re-authentication successful.",
+      "wrong_account": "This login no longer includes the Meridian account that this entry tracks."
     }
   }
 }
