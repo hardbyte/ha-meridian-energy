@@ -15,23 +15,30 @@ jobs:
       contents: write
     steps:
       - name: "Checkout the repository"
-        uses: "actions/checkout@v4"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: "Adjust version number"
         shell: "bash"
+        env:
+          TAG_NAME: "${{ github.event.release.tag_name }}"
         run: |
-          VERSION="${{ github.event.release.tag_name }}"
-          VERSION="${VERSION#v}"
-          yq -i -o json ".version=\"${VERSION}\"" \
-            "${{ github.workspace }}/custom_components/meridian_energy/manifest.json"
+          manifest=custom_components/meridian_energy/manifest.json
+          jq --arg version "${TAG_NAME#v}" '.version = $version' "${manifest}" > "${RUNNER_TEMP}/manifest.json"
+          mv "${RUNNER_TEMP}/manifest.json" "${manifest}"
 
       - name: "ZIP the integration directory"
         shell: "bash"
         run: |
-          cd "${{ github.workspace }}/custom_components/meridian_energy"
+          cd custom_components/meridian_energy
           zip meridian_energy.zip -r ./
 
       - name: "Upload the ZIP file to the release"
-        uses: softprops/action-gh-release@v0.1.15
-        with:
-          files: ${{ github.workspace }}/custom_components/meridian_energy/meridian_energy.zip
+        shell: "bash"
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          TAG_NAME: "${{ github.event.release.tag_name }}"
+        run: |
+          gh release upload "${TAG_NAME}" --clobber --repo "${GITHUB_REPOSITORY}" \
+            custom_components/meridian_energy/meridian_energy.zip
